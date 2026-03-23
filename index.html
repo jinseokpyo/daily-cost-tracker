@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>일별 원가 트래커 — F&B 브랜드 운영</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+:root {
+  --bg: #ffffff; --bg2: #f5f4f0; --bg3: #eeede8;
+  --border: rgba(0,0,0,0.12); --border2: rgba(0,0,0,0.2);
+  --text: #1a1a18; --text2: #5f5e5a; --text3: #888780;
+  --ok: #0f6e56; --ok-bg: #e1f5ee; --ok-border: #5dcaa5;
+  --warn: #854f0b; --warn-bg: #faeeda; --warn-border: #ef9f27;
+  --bad: #a32d2d; --bad-bg: #fcebeb; --bad-border: #f09595;
+  --radius: 8px; --radius-lg: 12px;
+  --font: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1e1e1c; --bg2: #2a2a28; --bg3: #333331;
+    --border: rgba(255,255,255,0.12); --border2: rgba(255,255,255,0.22);
+    --text: #f0ede6; --text2: #b4b2a9; --text3: #7a7972;
+    --ok: #5dcaa5; --ok-bg: #04342c; --ok-border: #0f6e56;
+    --warn: #ef9f27; --warn-bg: #412402; --warn-border: #854f0b;
+    --bad: #f09595; --bad-bg: #501313; --bad-border: #a32d2d;
+  }
+}
+body { background: var(--bg3); font-family: var(--font); color: var(--text); min-height: 100vh; }
+.page { max-width: 900px; margin: 0 auto; padding: 32px 16px 64px; }
+.page-title { font-size: 20px; font-weight: 500; margin-bottom: 4px; }
+.page-sub { font-size: 13px; color: var(--text3); margin-bottom: 24px; }
+.card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 20px 24px; margin-bottom: 16px; }
+.sec-tag { font-size: 11px; font-weight: 500; color: var(--text3); letter-spacing: 0.05em; margin-bottom: 4px; text-transform: uppercase; }
+.sec-head { font-size: 15px; font-weight: 500; color: var(--text); margin-bottom: 16px; }
+.ig { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; margin-bottom: 12px; }
+@media(max-width:600px){ .ig { grid-template-columns: 1fr 1fr; } }
+.if { display: flex; flex-direction: column; gap: 3px; }
+.if label { font-size: 11px; color: var(--text2); }
+.if input { padding: 8px 10px; font-size: 13px; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg2); color: var(--text); width: 100%; }
+.if input:focus { outline: none; border-color: var(--ok); }
+.if .un { font-size: 10px; color: var(--text3); margin-top: 1px; }
+.add-btn { width: 100%; padding: 10px; font-size: 13px; font-weight: 500; border-radius: var(--radius); border: 0.5px solid var(--border2); background: var(--bg2); color: var(--text); cursor: pointer; transition: background 0.15s; }
+.add-btn:hover { background: var(--bg3); }
+.mg { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 10px; }
+@media(max-width:600px){ .mg { grid-template-columns: 1fr 1fr; } }
+.mc { background: var(--bg2); border-radius: var(--radius); padding: 12px 14px; }
+.ml { font-size: 10px; color: var(--text3); margin-bottom: 4px; }
+.mv { font-size: 20px; font-weight: 500; color: var(--text); }
+.mv.sm { font-size: 13px; }
+.mv.ok { color: var(--ok); } .mv.warn { color: var(--warn); } .mv.bad { color: var(--bad); }
+.bar-wrap { margin-top: 14px; }
+.bar-row { display: flex; align-items: center; gap: 8px; margin-bottom: 7px; }
+.bar-name { font-size: 11px; color: var(--text2); min-width: 80px; }
+.bar-track { flex: 1; height: 6px; background: var(--bg2); border-radius: 3px; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 3px; transition: width 0.4s ease; }
+.bar-val { font-size: 11px; font-weight: 500; min-width: 42px; text-align: right; }
+.bar-val.ok { color: var(--ok); } .bar-val.warn { color: var(--warn); } .bar-val.bad { color: var(--bad); }
+.ab { margin-top: 12px; padding: 10px 14px; border-radius: var(--radius); font-size: 12px; line-height: 1.65; }
+.ab.ok { background: var(--ok-bg); color: var(--ok); border: 0.5px solid var(--ok-border); }
+.ab.warn { background: var(--warn-bg); color: var(--warn); border: 0.5px solid var(--warn-border); }
+.ab.bad { background: var(--bad-bg); color: var(--bad); border: 0.5px solid var(--bad-border); }
+.ab.neu { background: var(--bg2); color: var(--text3); border: 0.5px solid var(--border); }
+.tbl-wrap { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: 12px; }
+thead th { font-size: 11px; font-weight: 500; color: var(--text3); padding: 6px 8px; text-align: right; border-bottom: 0.5px solid var(--border); white-space: nowrap; }
+thead th:first-child { text-align: left; }
+tbody tr { border-bottom: 0.5px solid var(--border); }
+tbody tr:last-child { border-bottom: none; }
+tbody td { padding: 8px 8px; text-align: right; color: var(--text); white-space: nowrap; }
+tbody td:first-child { text-align: left; color: var(--text2); }
+tfoot td { padding: 8px 8px; text-align: right; font-weight: 500; color: var(--text); border-top: 0.5px solid var(--border2); white-space: nowrap; }
+tfoot td:first-child { text-align: left; }
+.del-btn { background: none; border: none; color: var(--text3); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 4px; }
+.del-btn:hover { color: var(--bad); background: var(--bad-bg); }
+.pct-ok { color: var(--ok); } .pct-warn { color: var(--warn); } .pct-bad { color: var(--bad); }
+.empty-msg { text-align: center; padding: 28px; font-size: 13px; color: var(--text3); }
+.target-row { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 16px; }
+.target-badge { font-size: 11px; background: var(--bg); border: 0.5px solid var(--border); border-radius: 100px; padding: 3px 10px; color: var(--text2); }
+.target-badge span { font-weight: 500; color: var(--text); }
+.legend-row { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
+.legend-item { display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--text2); }
+.legend-dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.chart-section { background: var(--bg2); border-radius: var(--radius); padding: 14px; margin-bottom: 14px; }
+.chart-label { font-size: 11px; color: var(--text3); font-weight: 500; margin-bottom: 10px; }
+.chart-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media(max-width:600px){ .chart-grid { grid-template-columns: 1fr; } }
+.chart-empty-msg { text-align: center; padding: 48px 0; font-size: 12px; color: var(--text3); }
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="page-title">일별 원가 트래커</div>
+  <div class="page-sub">F&B 브랜드 운영 — 매출 · 사입비용 · 인건비 일별 입력 / 누적 원가율 실시간 진단</div>
+
+  <div class="target-row">
+    <div class="target-badge">원가율 목표 <span>35% 이하</span></div>
+    <div class="target-badge">인건비율 목표 <span>22% 이하</span></div>
+    <div class="target-badge">프라임 코스트 목표 <span>65% 이하</span></div>
+  </div>
+
+  <!-- 입력 -->
+  <div class="card">
+    <div class="sec-tag">일별 입력</div>
+    <div class="sec-head">오늘 데이터 추가</div>
+    <div class="ig">
+      <div class="if"><label>날짜</label><input type="date" id="inp_date"><span class="un">날짜 선택</span></div>
+      <div class="if"><label>매출</label><input type="number" id="inp_sales" placeholder="0" step="10000"><span class="un">원</span></div>
+      <div class="if"><label>사입비용 (식재료비)</label><input type="number" id="inp_food" placeholder="0" step="10000"><span class="un">원</span></div>
+      <div class="if"><label>인건비</label><input type="number" id="inp_labor" placeholder="0" step="10000"><span class="un">원</span></div>
+    </div>
+    <button class="add-btn" onclick="addRow()">+ 입력 추가</button>
+    <div id="inp_alert" class="ab neu" style="display:none;margin-top:10px;"></div>
+  </div>
+
+  <!-- 누적 현황 -->
+  <div class="card">
+    <div class="sec-tag">누적 현황</div>
+    <div class="sec-head" id="summary_head">이번 달 누적 진단 (0일)</div>
+    <div class="mg">
+      <div class="mc"><div class="ml">누적 매출</div><div class="mv sm" id="s_sales">—</div></div>
+      <div class="mc"><div class="ml">원가율</div><div class="mv" id="s_food_pct">—</div></div>
+      <div class="mc"><div class="ml">인건비율</div><div class="mv" id="s_labor_pct">—</div></div>
+      <div class="mc"><div class="ml">프라임 코스트</div><div class="mv" id="s_prime">—</div></div>
+    </div>
+    <div class="bar-wrap">
+      <div class="bar-row"><span class="bar-name">원가율</span><div class="bar-track"><div class="bar-fill" id="bar_food" style="width:0%"></div></div><span class="bar-val" id="bv_food">—</span></div>
+      <div class="bar-row"><span class="bar-name">인건비율</span><div class="bar-track"><div class="bar-fill" id="bar_labor" style="width:0%"></div></div><span class="bar-val" id="bv_labor">—</span></div>
+      <div class="bar-row"><span class="bar-name">프라임 코스트</span><div class="bar-track"><div class="bar-fill" id="bar_prime" style="width:0%"></div></div><span class="bar-val" id="bv_prime">—</span></div>
+    </div>
+    <div id="summary_alert" class="ab neu">데이터를 입력하면 누적 진단이 시작됩니다.</div>
+  </div>
+
+  <!-- 그래프 -->
+  <div class="card">
+    <div class="sec-tag">추이 그래프</div>
+    <div class="sec-head">일별 데이터 시각화</div>
+    <div id="chart_empty" class="chart-empty-msg">데이터를 입력하면 그래프가 표시됩니다.</div>
+    <div id="chart_area" style="display:none;">
+      <div class="legend-row">
+        <div class="legend-item"><div class="legend-dot" style="background:#1D9E75;"></div>원가율 (목표 35%)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#BA7517;"></div>인건비율 (목표 22%)</div>
+        <div class="legend-item"><div class="legend-dot" style="background:#378ADD;"></div>프라임 코스트 (목표 65%)</div>
+      </div>
+      <div class="chart-section">
+        <div class="chart-label">일별 원가율 · 인건비율 · 프라임 코스트 추이 (%)</div>
+        <div style="position:relative;height:220px;"><canvas id="chart_pct"></canvas></div>
+      </div>
+      <div class="chart-grid">
+        <div class="chart-section">
+          <div class="chart-label">일별 매출 (만원)</div>
+          <div style="position:relative;height:170px;"><canvas id="chart_sales"></canvas></div>
+        </div>
+        <div class="chart-section">
+          <div class="chart-label">일별 사입비용 · 인건비 누적 (만원)</div>
+          <div style="position:relative;height:170px;"><canvas id="chart_cost"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 일별 내역 -->
+  <div class="card">
+    <div class="sec-tag">일별 내역</div>
+    <div class="sec-head">날짜별 상세 데이터</div>
+    <div class="tbl-wrap">
+      <table>
+        <thead>
+          <tr><th>날짜</th><th>매출</th><th>사입비용</th><th>인건비</th><th>원가율</th><th>인건비율</th><th>프라임</th><th></th></tr>
+        </thead>
+        <tbody id="tbl_body"><tr><td colspan="8" class="empty-msg">아직 입력된 데이터가 없습니다.</td></tr></tbody>
+        <tfoot id="tbl_foot" style="display:none;">
+          <tr><td>누적 합계</td><td id="f_sales">—</td><td id="f_food">—</td><td id="f_labor">—</td><td id="f_fpct">—</td><td id="f_lpct">—</td><td id="f_prime">—</td><td></td></tr>
+        </tfoot>
+      </table>
+    </div>
+  </div>
+
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script>
+let rows = [];
+let cPct = null, cSales = null, cCost = null;
+
+const today = new Date();
+document.getElementById('inp_date').value = today.toISOString().split('T')[0];
+
+function f(n){ return Math.round(n).toLocaleString('ko-KR'); }
+function p(n){ return n.toFixed(1)+'%'; }
+function pClass(v,ok,warn){ return v<=ok?'pct-ok':v<=warn?'pct-warn':'pct-bad'; }
+function bvClass(v,ok,warn){ return v<=ok?'bar-val ok':v<=warn?'bar-val warn':'bar-val bad'; }
+function mvClass(v,ok,warn){ return v<=ok?'mv ok':v<=warn?'mv warn':'mv bad'; }
+function bc(v,ok,warn){ return v<=ok?'#1D9E75':v<=warn?'#BA7517':'#E24B4A'; }
+
+const baseOpts = {
+  responsive: true, maintainAspectRatio: false,
+  animation: { duration: 350 },
+  plugins: { legend: { display: false } },
+  scales: {
+    x: { grid: { color: 'rgba(136,135,128,0.15)' }, ticks: { font: {size:10}, color:'#888780', maxRotation:45, autoSkip: true, maxTicksLimit: 15 } },
+    y: { grid: { color: 'rgba(136,135,128,0.15)' }, ticks: { font: {size:10}, color:'#888780' }, beginAtZero: true }
+  }
+};
+
+function buildCharts(){
+  const labels = rows.map(r => r.date.replace(/^\d{4}-/,'').replace('-','/'));
+  const fpcts = rows.map(r => r.sales>0 ? parseFloat((r.food/r.sales*100).toFixed(1)) : 0);
+  const lpcts = rows.map(r => r.sales>0 ? parseFloat((r.labor/r.sales*100).toFixed(1)) : 0);
+  const primes = fpcts.map((v,i) => parseFloat((v+lpcts[i]).toFixed(1)));
+  const tF = rows.map(()=>35), tL = rows.map(()=>22), tP = rows.map(()=>65);
+  const salesData = rows.map(r => parseFloat((r.sales/10000).toFixed(1)));
+  const foodData = rows.map(r => parseFloat((r.food/10000).toFixed(1)));
+  const laborData = rows.map(r => parseFloat((r.labor/10000).toFixed(1)));
+
+  if(cPct) cPct.destroy();
+  cPct = new Chart(document.getElementById('chart_pct'), {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label:'원가율', data:fpcts, borderColor:'#1D9E75', backgroundColor:'rgba(29,158,117,0.07)', borderWidth:2, pointRadius:3, pointBackgroundColor:'#1D9E75', tension:0.35, fill:true },
+        { label:'인건비율', data:lpcts, borderColor:'#BA7517', backgroundColor:'rgba(186,117,23,0.07)', borderWidth:2, pointRadius:3, pointBackgroundColor:'#BA7517', tension:0.35, fill:true },
+        { label:'프라임 코스트', data:primes, borderColor:'#378ADD', backgroundColor:'rgba(55,138,221,0.05)', borderWidth:2.5, pointRadius:3, pointBackgroundColor:'#378ADD', tension:0.35, fill:false },
+        { label:'원가율 목표선', data:tF, borderColor:'rgba(29,158,117,0.3)', borderWidth:1, borderDash:[6,4], pointRadius:0, fill:false },
+        { label:'인건비율 목표선', data:tL, borderColor:'rgba(186,117,23,0.3)', borderWidth:1, borderDash:[6,4], pointRadius:0, fill:false },
+        { label:'프라임 목표선', data:tP, borderColor:'rgba(55,138,221,0.3)', borderWidth:1, borderDash:[6,4], pointRadius:0, fill:false }
+      ]
+    },
+    options: {
+      ...baseOpts,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          mode:'index', intersect:false,
+          callbacks: {
+            label: ctx => ctx.dataset.label.includes('목표선') ? null : ctx.dataset.label+': '+ctx.parsed.y+'%',
+            filter: item => !item.dataset.label.includes('목표선')
+          }
+        }
+      },
+      scales: {
+        x: baseOpts.scales.x,
+        y: { ...baseOpts.scales.y, ticks: { ...baseOpts.scales.y.ticks, callback: v=>v+'%' }, suggestedMax: Math.max(80, ...primes)+8 }
+      }
+    }
+  });
+
+  if(cSales) cSales.destroy();
+  cSales = new Chart(document.getElementById('chart_sales'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [{ label:'매출', data:salesData, backgroundColor:'rgba(83,74,183,0.65)', borderColor:'#534AB7', borderWidth:0.5, borderRadius:4 }]
+    },
+    options: {
+      ...baseOpts,
+      plugins: { legend:{display:false}, tooltip:{ callbacks:{ label: ctx=>'매출: '+ctx.parsed.y.toLocaleString('ko-KR')+'만원' } } },
+      scales: {
+        x: baseOpts.scales.x,
+        y: { ...baseOpts.scales.y, ticks: { ...baseOpts.scales.y.ticks, callback: v=>v+'만' } }
+      }
+    }
+  });
+
+  if(cCost) cCost.destroy();
+  cCost = new Chart(document.getElementById('chart_cost'), {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'사입비용', data:foodData, backgroundColor:'rgba(29,158,117,0.7)', borderColor:'#1D9E75', borderWidth:0.5, borderRadius:4, stack:'cost' },
+        { label:'인건비', data:laborData, backgroundColor:'rgba(186,117,23,0.7)', borderColor:'#BA7517', borderWidth:0.5, borderRadius:4, stack:'cost' }
+      ]
+    },
+    options: {
+      ...baseOpts,
+      plugins: { legend:{display:false}, tooltip:{ mode:'index', intersect:false, callbacks:{ label: ctx=>ctx.dataset.label+': '+ctx.parsed.y.toLocaleString('ko-KR')+'만원' } } },
+      scales: {
+        x: { ...baseOpts.scales.x, stacked:true },
+        y: { ...baseOpts.scales.y, stacked:true, ticks:{ ...baseOpts.scales.y.ticks, callback: v=>v+'만' } }
+      }
+    }
+  });
+}
+
+function addRow(){
+  const date=document.getElementById('inp_date').value;
+  const sales=parseFloat(document.getElementById('inp_sales').value)||0;
+  const food=parseFloat(document.getElementById('inp_food').value)||0;
+  const labor=parseFloat(document.getElementById('inp_labor').value)||0;
+  const al=document.getElementById('inp_alert');
+  if(!date){al.style.display='block';al.className='ab bad';al.textContent='날짜를 선택하세요.';return;}
+  if(sales<=0){al.style.display='block';al.className='ab bad';al.textContent='매출을 입력하세요.';return;}
+  if(food<=0&&labor<=0){al.style.display='block';al.className='ab bad';al.textContent='사입비용 또는 인건비를 입력하세요.';return;}
+  const dup=rows.findIndex(r=>r.date===date);
+  if(dup>=0){
+    rows[dup]={date,sales,food,labor};
+    al.style.display='block';al.className='ab warn';al.textContent=date+' 데이터가 업데이트됐습니다.';
+  } else {
+    rows.push({date,sales,food,labor});
+    al.style.display='block';al.className='ab ok';al.textContent=date+' 데이터 추가 완료 — 누적 '+rows.length+'일 기록 중.';
+  }
+  rows.sort((a,b)=>a.date.localeCompare(b.date));
+  document.getElementById('inp_sales').value='';
+  document.getElementById('inp_food').value='';
+  document.getElementById('inp_labor').value='';
+  render();
+}
+
+function deleteRow(idx){ rows.splice(idx,1); render(); }
+
+function render(){
+  if(rows.length===0){
+    document.getElementById('chart_empty').style.display='block';
+    document.getElementById('chart_area').style.display='none';
+    if(cPct){cPct.destroy();cPct=null;}
+    if(cSales){cSales.destroy();cSales=null;}
+    if(cCost){cCost.destroy();cCost=null;}
+    document.getElementById('tbl_body').innerHTML='<tr><td colspan="8" class="empty-msg">아직 입력된 데이터가 없습니다.</td></tr>';
+    document.getElementById('tbl_foot').style.display='none';
+    document.getElementById('summary_head').textContent='이번 달 누적 진단 (0일)';
+    document.getElementById('summary_alert').className='ab neu';
+    document.getElementById('summary_alert').textContent='데이터를 입력하면 누적 진단이 시작됩니다.';
+    ['s_sales','s_food_pct','s_labor_pct','s_prime'].forEach(id=>{document.getElementById(id).textContent='—';document.getElementById(id).className='mv';});
+    return;
+  }
+
+  document.getElementById('chart_empty').style.display='none';
+  document.getElementById('chart_area').style.display='block';
+  buildCharts();
+
+  let totS=0,totF=0,totL=0;
+  rows.forEach(r=>{totS+=r.sales;totF+=r.food;totL+=r.labor;});
+  const totFpct=totS>0?(totF/totS)*100:0;
+  const totLpct=totS>0?(totL/totS)*100:0;
+  const totPrime=totFpct+totLpct;
+
+  document.getElementById('summary_head').textContent='이번 달 누적 진단 ('+rows.length+'일 기준)';
+  const ssEl=document.getElementById('s_sales');ssEl.textContent=f(totS)+'원';ssEl.className='mv sm';
+  document.getElementById('s_food_pct').textContent=p(totFpct);document.getElementById('s_food_pct').className=mvClass(totFpct,35,40);
+  document.getElementById('s_labor_pct').textContent=p(totLpct);document.getElementById('s_labor_pct').className=mvClass(totLpct,22,25);
+  document.getElementById('s_prime').textContent=p(totPrime);document.getElementById('s_prime').className=mvClass(totPrime,65,70);
+
+  const bf=document.getElementById('bar_food');bf.style.width=Math.min(totFpct/50*100,100)+'%';bf.style.background=bc(totFpct,35,40);
+  document.getElementById('bv_food').textContent=p(totFpct);document.getElementById('bv_food').className=bvClass(totFpct,35,40);
+  const bl=document.getElementById('bar_labor');bl.style.width=Math.min(totLpct/50*100,100)+'%';bl.style.background=bc(totLpct,22,25);
+  document.getElementById('bv_labor').textContent=p(totLpct);document.getElementById('bv_labor').className=bvClass(totLpct,22,25);
+  const bp=document.getElementById('bar_prime');bp.style.width=Math.min(totPrime/100*100,100)+'%';bp.style.background=bc(totPrime,65,70);
+  document.getElementById('bv_prime').textContent=p(totPrime);document.getElementById('bv_prime').className=bvClass(totPrime,65,70);
+
+  const al=document.getElementById('summary_alert');
+  if(totPrime>70){al.className='ab bad';al.textContent='프라임 코스트 '+p(totPrime)+' — 수익 불가 구간입니다. 원가율(현재 '+p(totFpct)+') · 인건비율(현재 '+p(totLpct)+') 중 더 높은 항목을 먼저 개선하세요.';}
+  else if(totPrime>65){al.className='ab warn';al.textContent='프라임 코스트 '+p(totPrime)+' — 65% 기준 초과 중입니다. 남은 영업일 동안 원가를 낮춰야 월 목표를 달성할 수 있습니다.';}
+  else{al.className='ab ok';al.textContent='프라임 코스트 '+p(totPrime)+' — 목표 구간(65% 이하) 유지 중입니다. 이 흐름을 월말까지 이어가세요.';}
+
+  let html='';
+  rows.forEach((r,i)=>{
+    const s=r.sales||1;
+    const fp=(r.food/s)*100; const lp=(r.labor/s)*100; const pr=fp+lp;
+    const d=r.date.replace(/^\d{4}-/,'').replace('-','/');
+    html+=`<tr>
+      <td>${d}</td><td>${f(r.sales)}</td><td>${f(r.food)}</td><td>${f(r.labor)}</td>
+      <td class="${pClass(fp,35,40)}">${p(fp)}</td>
+      <td class="${pClass(lp,22,25)}">${p(lp)}</td>
+      <td class="${pClass(pr,65,70)}">${p(pr)}</td>
+      <td><button class="del-btn" onclick="deleteRow(${i})">×</button></td>
+    </tr>`;
+  });
+  document.getElementById('tbl_body').innerHTML=html;
+  document.getElementById('tbl_foot').style.display='';
+  document.getElementById('f_sales').textContent=f(totS);
+  document.getElementById('f_food').textContent=f(totF);
+  document.getElementById('f_labor').textContent=f(totL);
+  const ffEl=document.getElementById('f_fpct');ffEl.textContent=p(totFpct);ffEl.className=pClass(totFpct,35,40);
+  const flEl=document.getElementById('f_lpct');flEl.textContent=p(totLpct);flEl.className=pClass(totLpct,22,25);
+  const fpEl=document.getElementById('f_prime');fpEl.textContent=p(totPrime);fpEl.className=pClass(totPrime,65,70);
+}
+
+render();
+</script>
+</body>
+</html>
